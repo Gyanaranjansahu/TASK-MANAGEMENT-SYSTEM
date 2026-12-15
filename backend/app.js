@@ -18,7 +18,9 @@ app.use(cookieParser())
 app.use(express.urlencoded({extended:true}))
 await connectDb()
 
-
+app.get("/",(req,res)=>{
+  res.status(200).json({message:"server in good condition"})
+})
 app.use("/user",businessRouter)
 app.use(errorHandler)
 export default app
