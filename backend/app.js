@@ -7,12 +7,17 @@ import cookieParser from "cookie-parser"
 import businessRouter from "./router/user.js"
 import errorHandler from "./GlobalError.js"
 const app=express()
-app.use(cors(
-  {
-    origin:"http://localhost:5173"||process.env.FRONTEND,
-    credentials:true
-  }
-))
+const allowedOrigins = [
+  "http://localhost:5173",
+  ...(process.env.FRONTEND || "")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean),
+]
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true,
+}))
 app.use(express.json())
 app.use(cookieParser())
 app.use(express.urlencoded({extended:true}))
