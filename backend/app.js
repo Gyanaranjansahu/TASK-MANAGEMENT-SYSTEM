@@ -9,7 +9,7 @@ import errorHandler from "./GlobalError.js"
 const app=express()
 app.use(cors(
   {
-    origin:"http://localhost:5173",
+    origin:"http://localhost:5173"||process.env.FRONTEND,
     credentials:true
   }
 ))

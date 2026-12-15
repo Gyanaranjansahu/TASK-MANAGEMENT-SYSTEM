@@ -2,7 +2,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 
 const api = axios.create({
-  baseURL: "http://localhost:5000/user",
+  baseURL: "https://task-management-system-lake-beta.vercel.app/user",
   withCredentials: true,
 });
 export async function signup(detail) {
