@@ -1,4 +1,4 @@
-import video from "../assets/background.mp4"
+// import video from "../assets/background.mp4"
 import Footer from "../components/Footer.jsx";
 import Navbar from "../components/Navbar.jsx";
 import { Link } from "react-router-dom";
@@ -15,7 +15,7 @@ export default function Home() {
         playsInline
         className="absolute inset-0 h-full w-full object-cover"
       >
-        <source src={video} type="video/mp4" />
+        <source src="https://res.cloudinary.com/xe0gnpw8/video/upload/v1797334344/background.mp3_1_1_q61taq.mp4" type="video/mp4" />
       </video>
 
       {/* Overlay */}
@@ -42,7 +42,8 @@ export default function Home() {
 
           <div className="mt-10 flex flex-wrap justify-center gap-5">
             <button className="rounded-lg bg-cyan-500 px-8 py-3 font-semibold transition hover:bg-cyan-400">
-              Get Started
+             
+            <Link to ="/dashboard"> Get Started</Link>
             </button>
 
             <Link to="/dashboard"  className="rounded-lg border border-white px-8 py-3 font-semibold transition hover:bg-white hover:text-black"  >
