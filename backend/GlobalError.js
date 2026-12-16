@@ -49,6 +49,12 @@ const errorHandler = (err, req, res, next) => {
     message = "Invalid token";
   }
 
+  // Multer File Upload Error
+  else if (err.name === "MulterError") {
+    statusCode = 400;
+    message = err.message || "File upload failed";
+  }
+
   // Malformed JSON
   else if (
     err instanceof SyntaxError &&

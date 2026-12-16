@@ -5,6 +5,15 @@ import Task from "../schema/Task.js";
 import { uploadToCloudinary } from "../config/upload.js";
 import fs from "fs/promises";
 
+const isProduction =
+  process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+
+const getAuthCookieOptions = () => ({
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
+});
+
 class Logic {
 
   // ================= USER =================
@@ -12,9 +21,23 @@ class Logic {
   // Register
   static register = async (req, res, next) => {
     try {
-      const { name, email, password } = req.body;
+      const { name, email, password } = req.body || {};
 
-      const alreadyExist = await User.findOne({ email });
+      if (!name?.trim() || !email?.trim() || !password) {
+        return res.status(400).json({
+          message: "Name, email, and password are required",
+        });
+      }
+
+      if (password.length < 6) {
+        return res.status(400).json({
+          message: "Password must be at least 6 characters",
+        });
+      }
+
+      const normalizedEmail = email.trim().toLowerCase();
+
+      const alreadyExist = await User.findOne({ email: normalizedEmail });
 
       if (alreadyExist) {
         return res.status(400).json({
@@ -30,7 +53,7 @@ class Logic {
       try {
         if (req.file) {
           userProfile = await uploadToCloudinary(
-            req.file.path,
+            req.file,
             "user_profile"
           );
         }
@@ -42,15 +65,22 @@ class Logic {
         }
       }
 
-      // Create admin if one does not exist
+      // Create admin if one does not exist and admin env vars are configured
       const isAdmin = await User.findOne({ role: "admin" });
+      const adminEmail = process.env.EMAIL?.trim().toLowerCase();
 
-      if (!isAdmin) {
+      if (
+        !isAdmin &&
+        adminEmail &&
+        process.env.PASSWORD &&
+        process.env.NAME &&
+        normalizedEmail !== adminEmail
+      ) {
         const hashing = await bcrypt.hash(process.env.PASSWORD, 10);
 
         await User.create({
           name: process.env.NAME,
-          email: process.env.EMAIL,
+          email: adminEmail,
           password: hashing,
           profile:
             "https://res.cloudinary.com/xe0gnpw8/image/upload/v1790914859/profile_images/hvfzlryj206n7xnabyos.jpg",
@@ -61,8 +91,8 @@ class Logic {
       const bcryptPass = await bcrypt.hash(password, 10);
 
       const user = await User.create({
-        name,
-        email,
+        name: name.trim(),
+        email: normalizedEmail,
         password: bcryptPass,
         profile: userProfile,
       });
@@ -86,9 +116,15 @@ class Logic {
   // Login
   static login = async (req, res, next) => {
     try {
-      const { email, password } = req.body;
+      const { email, password } = req.body || {};
 
-      const exist = await User.findOne({ email });
+      if (!email?.trim() || !password) {
+        return res.status(400).json({
+          message: "Email and password are required",
+        });
+      }
+
+      const exist = await User.findOne({ email: email.trim().toLowerCase() });
 
       if (!exist) {
         return res.status(404).json({
@@ -114,10 +150,7 @@ class Logic {
       );
 
       res.cookie("token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite:
-          process.env.NODE_ENV === "production" ? "none" : "lax",
+        ...getAuthCookieOptions(),
         maxAge: 24 * 60 * 60 * 1000,
       });
 
@@ -173,7 +206,7 @@ class Logic {
       try {
         if (req.file) {
           userProfile = await uploadToCloudinary(
-            req.file.path,
+            req.file,
             "user_profile"
           );
         }
@@ -188,7 +221,7 @@ class Logic {
       const updatedUser = await User.findByIdAndUpdate(
         id,
         {
-          name: req.body.name || exist.name,
+          name: req.body?.name || exist.name,
           profile: userProfile,
         },
         {
@@ -247,14 +280,14 @@ class Logic {
         priority,
         status,
         dueDate,
-      } = req.body;
+      } = req.body || {};
 
       const task = await Task.create({
         title,
         description,
         priority,
         status,
-        dueDate,
+        dueDate: dueDate || undefined,
         user: id,
       });
 
@@ -292,8 +325,14 @@ class Logic {
   // Delete Task
   static deleteTask = async (req, res, next) => {
     try {
-      const { taskId } = req.body;
+      const { taskId } = req.body || {};
       const id = req.user.id;
+
+      if (!taskId) {
+        return res.status(400).json({
+          message: "Task ID is required",
+        });
+      }
 
       const remove = await Task.findOneAndDelete({
         _id: taskId,
@@ -329,16 +368,22 @@ static updateTask = async (req, res, next) => {
       priority,
       dueDate,
       status,
-    } = req.body;
+    } = req.body || {};
+
+    if (!taskId) {
+      return res.status(400).json({
+        message: "Task ID is required",
+      });
+    }
 
     const updatedTask = await Task.findOneAndUpdate(
       { _id: taskId, user: id },
       {
-        title,
-        description,
-        priority,
-        dueDate,
-        status,
+        ...(title !== undefined && { title }),
+        ...(description !== undefined && { description }),
+        ...(priority !== undefined && { priority }),
+        ...(dueDate !== undefined && { dueDate: dueDate || null }),
+        ...(status !== undefined && { status }),
       },
       {
         returnDocument: "after",
@@ -368,7 +413,13 @@ static updateTask = async (req, res, next) => {
   static updateAction = async (req, res, next) => {
     try {
       const id = req.user.id;
-      const { taskId, status } = req.body;
+      const { taskId, status } = req.body || {};
+
+      if (!taskId || !status) {
+        return res.status(400).json({
+          message: "Task ID and status are required",
+        });
+      }
 
       const update = await Task.findOneAndUpdate(
         { _id: taskId, user: id },
@@ -417,11 +468,7 @@ static updateTask = async (req, res, next) => {
 
 static Logout = async (req, res, next) => {
   try {
-    res.clearCookie("token", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "none",
-    });
+    res.clearCookie("token", getAuthCookieOptions());
 
     return res.status(200).json({
       success: true,

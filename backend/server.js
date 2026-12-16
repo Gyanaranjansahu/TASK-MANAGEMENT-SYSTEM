@@ -1,7 +1,7 @@
 import app from "./app.js";
 
+const PORT = process.env.PORT || 5000;
 
-app.listen(process.env.PORT,()=>{
-    console.log(`application is running on port${process.env.PORT}`)
-    
-})
+app.listen(PORT, () => {
+  console.log(`application is running on port ${PORT}`);
+});
